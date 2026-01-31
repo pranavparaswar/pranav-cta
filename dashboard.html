@@ -1,0 +1,182 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pranav – Call Dashboard</title>
+
+  <style>
+    body{
+      font-family: Arial, Helvetica, sans-serif;
+      margin: 20px;
+      background:#fafafa;
+    }
+    h2{
+      margin-bottom:6px;
+    }
+    .muted{
+      color:#666;
+      font-size:13px;
+      margin-bottom:16px;
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+      background:#fff;
+    }
+    th, td{
+      padding:10px;
+      border-bottom:1px solid #e0e0e0;
+      vertical-align:top;
+      font-size:14px;
+    }
+    th{
+      text-align:left;
+      background:#f2f2f2;
+      font-weight:600;
+    }
+    .actions button{
+      margin-right:6px;
+      margin-bottom:4px;
+      padding:6px 10px;
+      font-size:13px;
+      cursor:pointer;
+      border:none;
+      border-radius:4px;
+    }
+    .done{ background:#2e7d32; color:#fff; }
+    .no{ background:#b00020; color:#fff; }
+    .reschedule{ background:#333; color:#fff; }
+    .refresh{ margin-bottom:14px; padding:8px 12px; cursor:pointer; }
+    .status{
+      font-weight:600;
+    }
+    .PENDING{ color:#d97706; }
+    .DONE{ color:#2e7d32; }
+    .NO_RESPONSE{ color:#b00020; }
+    .RESCHEDULED{ color:#1d4ed8; }
+    .small{
+      font-size:12px;
+      color:#555;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Call Dashboard</h2>
+  <div class="muted">
+    All call tasks assigned to Pranav. Calendar blocks update automatically.
+  </div>
+
+  <button class="refresh" onclick="loadCTAs()">🔄 Refresh</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Who to Call</th>
+        <th>CTA</th>
+        <th>When</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="rows">
+      <tr><td colspan="5">Loading…</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    // Change this when deployed
+    const API_BASE = "https://cta-system.pranav.workers.dev";
+
+
+    async function loadCTAs(){
+      const tbody = document.getElementById("rows");
+      tbody.innerHTML = "<tr><td colspan='5'>Loading…</td></tr>";
+
+      try{
+        const resp = await fetch(`${API_BASE}/cta/list`);
+        const data = await resp.json();
+
+        if(!data.success){
+          tbody.innerHTML = "<tr><td colspan='5'>Failed to load</td></tr>";
+          return;
+        }
+
+        if(data.items.length === 0){
+          tbody.innerHTML = "<tr><td colspan='5'>No call tasks</td></tr>";
+          return;
+        }
+
+        tbody.innerHTML = "";
+
+        data.items.forEach(cta => {
+          const tr = document.createElement("tr");
+
+          const when = new Date(cta.scheduled_at);
+          const whenStr = when.toLocaleString();
+
+          tr.innerHTML = `
+            <td>
+              <strong>${cta.name}</strong><br/>
+              <span class="small">📞 ${cta.phone}</span>
+            </td>
+            <td>${cta.cta_type}</td>
+            <td>${whenStr}</td>
+            <td class="status ${cta.status}">${cta.status}</td>
+            <td class="actions">
+              <button class="done" onclick="setStatus('${cta.id}','DONE')">Done</button>
+              <button class="no" onclick="setStatus('${cta.id}','NO_RESPONSE')">No response</button>
+              <button class="reschedule" onclick="reschedule('${cta.id}')">Reschedule</button>
+            </td>
+          `;
+
+          tbody.appendChild(tr);
+        });
+
+      }catch(e){
+        tbody.innerHTML = "<tr><td colspan='5'>Server not reachable</td></tr>";
+      }
+    }
+
+    async function setStatus(id, status){
+      if(!confirm(`Mark this as ${status}?`)) return;
+
+      await fetch(`${API_BASE}/cta/status`, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ id, status })
+      });
+
+      loadCTAs();
+    }
+
+    async function reschedule(id){
+      const date = prompt("New preferred date (YYYY-MM-DD)");
+      if(!date) return;
+
+      const time = prompt("New preferred time (HH:MM)");
+      if(!time) return;
+
+      const iso = new Date(`${date}T${time}:00`).toISOString();
+
+      await fetch(`${API_BASE}/cta/reschedule`, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({
+          id,
+          newScheduledAt: iso,
+          newDurationMinutes: 20
+        })
+      });
+
+      loadCTAs();
+    }
+
+    // Initial load
+    loadCTAs();
+  </script>
+
+</body>
+</html>

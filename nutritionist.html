@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Assign Call Task</title>
+
+  <style>
+    body{
+      font-family: Arial, Helvetica, sans-serif;
+      margin: 24px;
+      max-width: 720px;
+      background: #fafafa;
+    }
+    h2{
+      margin-bottom: 6px;
+    }
+    .muted{
+      color:#666;
+      font-size:13px;
+      margin-bottom:20px;
+    }
+    label{
+      display:block;
+      margin-top:14px;
+      font-weight:600;
+    }
+    input, textarea{
+      width:100%;
+      padding:10px;
+      margin-top:6px;
+      box-sizing:border-box;
+      border:1px solid #ccc;
+      border-radius:4px;
+      font-size:14px;
+    }
+    textarea{
+      resize:vertical;
+    }
+    .row{
+      display:flex;
+      gap:12px;
+    }
+    .row > div{
+      flex:1;
+    }
+    button{
+      margin-top:20px;
+      padding:12px 16px;
+      font-size:15px;
+      border:none;
+      border-radius:4px;
+      cursor:pointer;
+      background:#111;
+      color:#fff;
+    }
+    button:hover{
+      opacity:0.9;
+    }
+    .ok{
+      margin-top:14px;
+      color:green;
+      font-weight:600;
+    }
+    .err{
+      margin-top:14px;
+      color:#b00020;
+      font-weight:600;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Assign a Call Task</h2>
+  <div class="muted">
+    This will block time on Pranav’s calendar automatically.
+  </div>
+
+  <label>Who should Pranav call?</label>
+  <input id="name" placeholder="Client name" />
+
+  <label>Mobile Number</label>
+  <input id="phone" placeholder="10-digit mobile number" />
+
+  <label>What is the CTA?</label>
+  <input id="ctaType" placeholder="Eg: Follow-up on macros, Renewal call, Feedback call" />
+
+  <div class="row">
+    <div>
+      <label>Preferred Date</label>
+      <input id="date" type="date" />
+    </div>
+    <div>
+      <label>Preferred Time</label>
+      <input id="time" type="time" />
+    </div>
+  </div>
+
+  <label>Notes (optional)</label>
+  <textarea id="notes" rows="3" placeholder="Any context Pranav should know before calling"></textarea>
+
+  <button id="submit">Create Call Task</button>
+
+  <div id="msg"></div>
+
+  <script>
+    // Change this when deployed
+    const API_BASE = "http://localhost:8787";
+
+    function showMsg(text, ok=true){
+      const el = document.getElementById("msg");
+      el.className = ok ? "ok" : "err";
+      el.textContent = text;
+    }
+
+    document.getElementById("submit").addEventListener("click", async () => {
+      const name = document.getElementById("name").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const ctaType = document.getElementById("ctaType").value.trim();
+      const date = document.getElementById("date").value;
+      const time = document.getElementById("time").value;
+      const notes = document.getElementById("notes").value.trim();
+
+      if(!name) return showMsg("Name is required", false);
+      if(!phone) return showMsg("Mobile number is required", false);
+      if(!ctaType) return showMsg("CTA is required", false);
+      if(!date || !time) return showMsg("Preferred date and time are required", false);
+
+      const scheduledAt = new Date(`${date}T${time}:00`).toISOString();
+
+      try {
+        const resp = await fetch(`${API_BASE}/cta/create`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            phone,
+            ctaType,
+            notes,
+            scheduledAt
+          })
+        });
+
+        const data = await resp.json();
+
+        if(!data.success){
+          return showMsg(data.error || "Failed to create CTA", false);
+        }
+
+        showMsg("Call task created successfully", true);
+
+        // Clear form
+        document.getElementById("name").value = "";
+        document.getElementById("phone").value = "";
+        document.getElementById("ctaType").value = "";
+        document.getElementById("notes").value = "";
+
+      } catch(e){
+        showMsg("Network error. Is the server running?", false);
+      }
+    });
+  </script>
+
+</body>
+</html>
